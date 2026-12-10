@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { EmptyState } from '@/components/states/empty-state'
 import {
   curvaAbc, classeAbc, mesesBase, mediaMensal,
-  type Classe, type ItemMesa, type LancamentoFornecedor, type LinhaAbc,
+  type Classe, type EnvioRegistrado, type ItemMesa, type LancamentoFornecedor, type LinhaAbc,
 } from '@/lib/fornecedores-types'
 import { saveItemMesa, removeItemMesa } from '@/server/fornecedores'
 import { BotaoMesa, ClasseChip, CelulaValor, CaixaTabela, CLASSE_TABELA, CLASSE_THEAD, moeda, numero, inteiro, pct, rotuloMes, dataBR } from './pecas'
@@ -42,11 +42,12 @@ function aplicar(rows: LancamentoFornecedor[], f: Filtro, classeDe: Map<string, 
 }
 const soma = (rows: LancamentoFornecedor[]) => rows.reduce((s, r) => s + r.valor, 0)
 
-export function FornecedoresClient({ periodo, hoje, lancamentos, mesaInicial, podeEditar }: {
+export function FornecedoresClient({ periodo, hoje, lancamentos, mesaInicial, envios, podeEditar }: {
   periodo: { de: string; ate: string }
   hoje: string
   lancamentos: LancamentoFornecedor[]
   mesaInicial: ItemMesa[]
+  envios: EnvioRegistrado[]
   podeEditar: boolean
 }) {
   const router = useRouter()
@@ -234,6 +235,7 @@ export function FornecedoresClient({ periodo, hoje, lancamentos, mesaInicial, po
           </div>
         ) : (
           <AbaMesa mesa={mesa} abcPorChave={abcPorChave} base={base} total={total} podeEditar={podeEditar} mesCorrente={mesCorrente}
+            envios={envios} periodo={periodo}
             onSalvo={(item) => setMesa((m) => m.map((x) => (x.chave === item.chave ? item : x)))}
             onTirar={(chave, rotulo) => alternarMesa(chave, rotulo)} salvando={salvando}
             onAbrir={(chave, rotulo) => abrirBase({ titulo: rotulo, f: { grupo: 'Despesas', chave } })} />

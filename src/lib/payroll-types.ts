@@ -326,5 +326,6 @@ export function paraParametrosUJ(u: z.output<typeof unidadeJuridicaFolhaSchema>)
   }
 }
 
-/** A recusa de editar/apagar um lançamento da folha fora do quadro (e a dica na tela). */
-export const RECUSA_FOLHA = 'Este lançamento vem da folha. Edite no Quadro de pessoal e gere a folha de novo.'
+/** A recusa de editar/apagar um lançamento da folha fora do quadro. Mora em
+ *  `budget-types`, junto da do fornecedor (`travaDaOrigem`); reexportada aqui. */
+export { RECUSA_FOLHA } from './budget-types'

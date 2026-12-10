@@ -37,6 +37,8 @@ export const BUDGET_SOURCES = [
   'duplicacao',
   // Gerada pelo quadro de pessoal (folha no orçamento, migration 0036).
   'folha',
+  // Levada da mesa de negociação de /fornecedores (migration 0038, Decisão 34).
+  'fornecedor',
 ] as const
 export type BudgetSource = (typeof BUDGET_SOURCES)[number]
 
@@ -47,6 +49,20 @@ export const BUDGET_SOURCE_LABELS: Record<BudgetSource, string> = {
   recorrencia_detectada: 'Recorrência detectada',
   duplicacao:            'Duplicação de versão',
   folha:                 'Folha',
+  fornecedor:            'Mesa de negociação',
+}
+
+/**
+ * As origens que NÃO se editam no orçamento: a série é gerada noutro lugar, e a
+ * próxima geração a refaria por cima de qualquer ajuste feito aqui. Folha → no
+ * quadro de pessoal; fornecedor → na mesa de negociação. Fica aqui (client-safe)
+ * para a tela mostrar o motivo; o servidor recusa por `recusaSeOrigemTravada`.
+ */
+export const RECUSA_FOLHA = 'Este lançamento vem da folha. Edite no Quadro de pessoal e gere a folha de novo.'
+export const RECUSA_FORNECEDOR = 'Este lançamento veio da mesa de negociação. Altere a negociação em Fornecedores e leve ao orçamento de novo.'
+
+export function travaDaOrigem(source: string | null | undefined): string | null {
+  return source === 'folha' ? RECUSA_FOLHA : source === 'fornecedor' ? RECUSA_FORNECEDOR : null
 }
 
 // ─── Modo de valor da série ───────────────────────────────────────────────────
@@ -467,8 +483,8 @@ export interface BudgetDrillDownEntry {
   legalEntityName:  string | null
   contactName:      string | null
   adjusted:         boolean
-  /** Ocorrência gerada pela folha (série `source = 'folha'`): só leitura. */
-  daFolha:          boolean
+  /** Origem da série. `folha` e `fornecedor` são só leitura aqui (`travaDaOrigem`). */
+  source:           BudgetSource
 }
 
 // ─── Aceleradores: copiar do realizado e duplicar versão ──────────────────────

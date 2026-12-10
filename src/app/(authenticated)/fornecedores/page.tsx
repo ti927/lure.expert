@@ -1,16 +1,12 @@
 import type { Metadata } from 'next'
 import { ErrorState } from '@/components/states/error-state'
 import { getAnaliseFornecedores } from '@/server/fornecedores'
+import { dataEmBrasilia } from '@/lib/pluggy-sync'
 import { FornecedoresClient } from './fornecedores-client'
 
 export const metadata: Metadata = { title: 'Fornecedores' }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/
-
-/** Hoje em Brasília, como YYYY-MM-DD. */
-function hojeBR(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-}
 
 /** Padrão: os 12 meses até hoje (do dia 1º de 11 meses atrás). */
 function inicioPadrao(hoje: string): string {
@@ -20,7 +16,8 @@ function inicioPadrao(hoje: string): string {
 }
 
 export default async function FornecedoresPage({ searchParams }: { searchParams: { de?: string; ate?: string } }) {
-  const hoje = hojeBR()
+  // A mesma data que o envio ao orçamento usa para os meses-base (lib/fornecedores-orcamento).
+  const hoje = dataEmBrasilia(new Date())
   const de = searchParams.de && DATA.test(searchParams.de) ? searchParams.de : inicioPadrao(hoje)
   const ate = searchParams.ate && DATA.test(searchParams.ate) ? searchParams.ate : hoje
   const r = await getAnaliseFornecedores({ de, ate })
@@ -41,6 +38,7 @@ export default async function FornecedoresPage({ searchParams }: { searchParams:
         hoje={hoje}
         lancamentos={r.lancamentos}
         mesaInicial={r.mesa}
+        envios={r.envios}
         podeEditar={r.podeEditar}
       />
     </div>

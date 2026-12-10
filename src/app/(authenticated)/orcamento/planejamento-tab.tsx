@@ -20,14 +20,13 @@ import type {
 import { cn } from '@/lib/utils'
 import { fmtMoney, monthLabel, dateLabel } from '@/lib/format'
 import {
-  AMOUNT_MODES, AMOUNT_MODE_LABELS, ADJUSTABLE_FIELD_LABELS, BUDGET_SOURCE_LABELS, intervalLabel,
+  AMOUNT_MODES, AMOUNT_MODE_LABELS, ADJUSTABLE_FIELD_LABELS, BUDGET_SOURCE_LABELS, intervalLabel, travaDaOrigem,
   type BudgetSeriesListItem, type BudgetEntryListItem, type BudgetVersionListItem,
 } from '@/lib/budget-types'
 import {
   getBudgetSeriesEntries, deleteBudgetSeries, deleteBudgetEntry, updateBudgetEntry,
 } from '@/server/budget'
 import { SeriesDialog } from '@/components/budget/series-dialog'
-import { RECUSA_FOLHA } from '@/lib/payroll-types'
 import { getQuadro } from '@/server/payroll'
 
 // Chave própria: `lure:orcamento:filters` guarda versão + aba no shell.
@@ -407,8 +406,10 @@ export function PlanejamentoTab({
                 // Na folha a regra da série não descreve as ocorrências (PJ salteado,
                 // 13º em parcelas) — o "≠" seria ruído, e editar é recusado.
                 const daFolha = s.source === 'folha'
-                const diverged = !daFolha && s.entryCount !== s.occurrences
-                const travado = isArchived || daFolha
+                // Folha (quadro de pessoal) e mesa de negociação geram a série noutro lugar.
+                const trava = travaDaOrigem(s.source)
+                const diverged = !trava && s.entryCount !== s.occurrences
+                const travado = isArchived || !!trava
 
                 return (
                   <Fragment key={s.id}>
@@ -422,8 +423,8 @@ export function PlanejamentoTab({
                         <span className="font-medium">{s.description}</span>
                         {s.source !== 'manual' && (
                           <span className={cn('ml-2 text-[10px] rounded px-1.5 py-0.5',
-                            daFolha ? 'bg-violet-500/15 text-violet-700' : 'bg-sky-500/15 text-sky-700')}
-                            title={daFolha ? RECUSA_FOLHA : s.notes ?? undefined}>
+                            trava ? 'bg-violet-500/15 text-violet-700' : 'bg-sky-500/15 text-sky-700')}
+                            title={trava ?? s.notes ?? undefined}>
                             {BUDGET_SOURCE_LABELS[s.source]}
                           </span>
                         )}
@@ -461,9 +462,9 @@ export function PlanejamentoTab({
                         {fmtMoney(s.annualTotal)}
                       </td>
                       <td className="px-1 py-1.5">
-                        {daFolha ? (
-                          <span className="block text-right text-[10px] text-muted-foreground" title={RECUSA_FOLHA}>
-                            no quadro
+                        {trava ? (
+                          <span className="block text-right text-[10px] text-muted-foreground" title={trava}>
+                            {daFolha ? 'no quadro' : 'na mesa'}
                           </span>
                         ) : (
                         <div className="flex items-center justify-end gap-0.5">
@@ -529,7 +530,7 @@ export function PlanejamentoTab({
                                         type="number" min={0} step="0.01"
                                         defaultValue={e.amount}
                                         disabled={travado || isMutating}
-                                        title={daFolha ? RECUSA_FOLHA : undefined}
+                                        title={trava ?? undefined}
                                         onBlur={ev => saveEntryAmount(e, ev.target.value)}
                                         onKeyDown={ev => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur() }}
                                         className={cn(
@@ -546,7 +547,7 @@ export function PlanejamentoTab({
                                         : e.adjustedFields.map(f => ADJUSTABLE_FIELD_LABELS[f]).join(', ')}
                                     </td>
                                     <td className="py-1 text-right">
-                                      {!daFolha && <button
+                                      {!trava && <button
                                         onClick={() => {
                                           setDeleteScope('esta')
                                           setPendingDelete({

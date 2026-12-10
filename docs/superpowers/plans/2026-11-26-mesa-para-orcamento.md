@@ -1,6 +1,7 @@
 # Da mesa de negociação para o orçamento — plano para execução futura
 
-> **Estado: PLANO, não iniciado.** Levantamento feito em 26/nov/2026 a pedido do Julio, que pediu
+> **Estado: FEITO em 10/dez/2026**, com as quatro recomendações (Julio: "pode seguir"). Ver Decisão 34.
+> O texto abaixo é o plano como foi escrito. Levantamento feito em 26/nov/2026 a pedido do Julio, que pediu
 > para guardá-lo. **Antes da Task 1, responder as 4 decisões abertas** (seção *Decisões*) — o plano
 > abaixo assume as recomendações marcadas, e muda se a resposta for outra.
 

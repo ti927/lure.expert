@@ -47,7 +47,7 @@ const nomeComparavel = (s: string) => (normalizarDescricao(s) ?? '').replace(SUF
 
 export interface LinhaBruta {
   id: string; date: string; amt: number; description: string; conta: string | null
-  rateado: boolean; ctype: string | null; pai_id: string | null; pai: string | null; filho: string | null
+  rateado: boolean; ctype: string | null; cat_id?: string | null; pai_id: string | null; pai: string | null; filho: string | null
   contact_id: string | null; contato: string | null
 }
 
@@ -70,7 +70,7 @@ export async function lerSaidasPorFornecedor(exec: Exec, organizationId: string,
        GROUP BY a.transaction_id)
     SELECT t.id::text AS id, t.date::text AS date, t.amount::float8 AS amt, t.description, t.account_name AS conta,
            (r.transaction_id IS NOT NULL) AS rateado,
-           c.type AS ctype, cp.id::text AS pai_id, cp.name AS pai, c.name AS filho,
+           c.type AS ctype, c.id::text AS cat_id, cp.id::text AS pai_id, cp.name AS pai, c.name AS filho,
            coalesce(t.contact_id, r.contato)::text AS contact_id, ct.name AS contato
       FROM transactions t
       LEFT JOIN rat r         ON r.transaction_id = t.id
@@ -148,7 +148,7 @@ export function consolidar(
     return {
       id: r.id, data: r.date, mes: r.date.slice(0, 7), grupo, chave, fornecedor, identificacao,
       valor: Math.round(Number(r.amt) * 100) / 100,
-      naturezaPai: r.pai ?? '(sem natureza)', natureza: r.filho ?? '(sem natureza)',
+      naturezaPai: r.pai ?? '(sem natureza)', natureza: r.filho ?? '(sem natureza)', naturezaId: r.cat_id ?? null,
       rateado: !!r.rateado, conta: r.conta ?? '',
       // CPF de pessoa física não precisa ir à tela; o CNPJ identifica o fornecedor e fica
       descricao: r.description.replace(/\b\d{11}\b/g, '[CPF]').replace(/\s+/g, ' ').trim(),
@@ -257,6 +257,12 @@ export async function salvarItemMesa(exec: Exec, organizationId: string, userId:
 }
 
 export async function tirarDaMesa(exec: Exec, organizationId: string, userId: string, chave: string): Promise<{ ok: true } | Erro> {
+  // As séries levadas ao orçamento são só leitura lá; sem a linha da mesa não
+  // haveria mais por onde tirá-las. Então sai do orçamento primeiro (Decisão 34).
+  const noOrcamento = await versoesComFornecedor(exec, organizationId, chave)
+  if (noOrcamento.length) {
+    return { error: `Este fornecedor está no orçamento (${noOrcamento.join(", ")}). Tire-o do orçamento antes de tirá-lo da mesa.` }
+  }
   const r = await exec.delete(supplierNegotiations)
     .where(and(eq(supplierNegotiations.organizationId, organizationId), eq(supplierNegotiations.chave, chave)))
     .returning({ id: supplierNegotiations.id, rotulo: supplierNegotiations.rotulo, tipo: supplierNegotiations.tipo, reducao: supplierNegotiations.reducao })
@@ -266,4 +272,14 @@ export async function tirarDaMesa(exec: Exec, organizationId: string, userId: st
     payload: { userId, chave, rotulo: r[0].rotulo, tipo: r[0].tipo, reducao: Number(r[0].reducao) },
   })
   return { ok: true }
+}
+
+/** As versões (não arquivadas) onde o fornecedor foi levado ao orçamento. */
+export async function versoesComFornecedor(exec: Exec, organizationId: string, chave: string): Promise<string[]> {
+  const rows = await exec.execute<{ name: string }>(sql`
+    SELECT DISTINCT v.name FROM budget_series s JOIN budget_versions v ON v.id = s.version_id
+     WHERE s.organization_id = ${organizationId}::uuid AND s.source = 'fornecedor'
+       AND s.metadata->'fornecedor'->>'chave' = ${chave} AND v.status <> 'arquivado'
+     ORDER BY v.name`)
+  return Array.from(rows).map((r) => r.name)
 }
