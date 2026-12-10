@@ -2039,3 +2039,72 @@ lançamentos cada agrupamento pega.
 **Verificado:** `verify-fornecedores` 36/36 contra a produção numa transação revertida (migration aplicada e
 desfeita, CHECKs, agrupamentos da Quick, consolidação contra o painel, mesa, `agent_events`, reversa);
 `seed-fornecedores-quick --testar-com-migration` ensaiado; `tsc`, lint e `next build` limpos.
+
+---
+
+## Decisão 34 — Da mesa de negociação para o orçamento (10/dez)
+
+**O pedido:** em `/fornecedores` → Mesa de negociação, um botão **"Levar ao orçamento"** que grava o
+fornecedor numa versão de orçamento já criada, com a redução negociada aplicada. Levantado em 26/nov
+(`docs/superpowers/plans/2026-11-26-mesa-para-orcamento.md`); Julio aprovou as quatro recomendações em
+10/dez ("pode seguir").
+
+**1. Origem `fornecedor`, sem coluna nova (migration 0038).** Só o CHECK de `budget_series.source` muda;
+a identidade do fornecedor (a chave de texto da Decisão 33) e a negociação vão em
+`budget_series.metadata.fornecedor` (`chave`, `rotulo`, `tipo`, `reducao`, `modo`, `formato`,
+`mesInicio`, `mesesBase`, `enviadoEm`, `userId`). Índice parcial na chave. **Reenviar substitui só as
+séries daquele fornecedor naquela versão** — o modelo da folha (Decisão 32). Duplicar a versão preserva a
+origem e o metadata, pelo mesmo motivo da folha: gravada como `duplicacao`, o reenvio à cópia dobraria o valor.
+
+**2. Dois modos, porque o orçamento é por NATUREZA (decisão A).** Se a versão foi montada por "copiar do
+realizado" ou digitada, a natureza já contém o fornecedor, e somá-lo inteiro dobra o gasto.
+- **Só a economia:** uma série **redutora** — `direction = 'inflow'` na natureza de despesa, "Economia
+  negociada — <fornecedor>". A leitura do orçado soma entrada positiva e saída negativa
+  (`budget-read.ts`), então ela abate o que já está orçado **sem tocar em série de outra origem**.
+- **Gasto completo:** o fornecedor entra com o valor "depois", como saída.
+- **A prévia sugere** pelo que a versão já orça nessas naturezas, sem contar o próprio fornecedor: havendo
+  valor, "só a economia". Avisa nos dois sentidos (economia maior que o orçado; gasto completo sobre
+  natureza já orçada).
+- **Descartado:** "substituir a fatia" dentro da série existente — mexeria em lançamento de outra origem.
+
+**3. O valor sai da MESMA conta que a linha da mesa mostra.** `planejarEnvio` (puro, em
+`fornecedores-types.ts`) usa `mediaMensal` e `aplicarReducao`, com os mesmos meses-base (`mesesBase`
+sobre o período da tela e a data de Brasília — a página passou a usar `dataEmBrasilia`, a mesma do
+servidor). Prévia e gravação passam por `calcularEnvio`; a gravação recalcula dentro da transação, com
+a versão travada (`FOR UPDATE`), e **recusa se total ou número de séries divergir da prévia**.
+
+**4. Várias naturezas por fornecedor:** o mês é dividido na proporção do gasto de cada Natureza Filho no
+período de referência, em centavos, pelo maior resto (`applyProportion`) — a soma fecha ao centavo. Gasto
+**sem natureza** ou em **natureza inativa** não tem destino (a série exige natureza ativa): fica de fora
+com aviso e valor, ou vai para uma natureza escolhida na janela. Fornecedor com chave de contato (`C:`)
+grava o `contact_id`; as demais chaves vão sem contato.
+
+**5. Formato (decisão B):** média mensal dos meses-base em todos os meses (padrão, é o que a mesa mostra)
+ou **mês a mês do ano anterior ao exercício**, com a redução aplicada mês a mês (em R$, limitada ao gasto do
+mês). Mês inicial escolhível. Série com valores iguais é `fixo`; diferentes, `sazonal`; mês com zero não vira
+ocorrência (buraco válido).
+
+**6. Só leitura no orçamento (decisão C).** `recusaSeFolha` virou `recusaSeOrigemTravada`
+(`payroll-guard.ts`) e recusa `folha` e `fornecedor` em todos os caminhos que já protegiam a folha. As
+frases moram em `budget-types.ts` (`RECUSA_FOLHA`, `RECUSA_FORNECEDOR`, `travaDaOrigem`), client-safe; o
+drill-down do orçado passou a devolver a origem (`source`) em vez de `daFolha`. **Consequência:** como o
+orçamento não apaga, a mesa tem **"tirar"** por versão, e **tirar da mesa é recusado** enquanto o fornecedor
+estiver em alguma versão não arquivada — senão as séries ficariam órfãs e intocáveis.
+
+**7. Por linha (decisão D).** Botão por fornecedor; "levar todos" fica para depois (é um laço sobre a
+mesma função). A coluna **Orçamento** da mesa mostra as versões onde o fornecedor está, com **"desatualizado"**
+quando o tipo ou a redução na mesa mudaram depois do envio — compara os valores, não as datas, para editar
+só a observação não acender o aviso; calculado na tela, contra a mesa atual.
+
+**8. Papel:** admin+, o mesmo da mesa (inclusive a prévia). Eventos: `fornecedores.levado_ao_orcamento` e
+`fornecedores.tirado_do_orcamento`.
+
+**Fora da v1, declarado:** centro de custo/UEN (a análise desconsidera o rateio — Decisão 33); "levar
+todos"; par `prever_`/`aplicar_` no MCP; enviar fornecedor que não está na mesa; o aviso de desatualizado
+**não** percebe lançamento novo do fornecedor (só mudança na negociação).
+
+**Verificado:** `scripts/verify-mesa-orcamento.ts` **62/62** — 19 do cálculo puro e 43 contra a produção numa
+transação revertida (0038 aplicada e desfeita, envio real de um fornecedor da mesa da Quick, reenvio sem
+duplicar, série manual e da folha intactas, sugestão e abatimento do modo economia na leitura do orçado,
+recusas, trava no orçamento, selo, duplicação de versão, tirar do orçamento e da mesa, `agent_events`,
+reversa); `tsc`, lint e `next build` limpos.

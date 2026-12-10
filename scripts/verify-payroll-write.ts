@@ -22,7 +22,7 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import {
   lerQuadro, salvarPessoa, apagarPessoa, salvarParametrosVersao, lerMapa, salvarMapa,
-  preverFolha, gerarFolha, copiarQuadro, quadroDesatualizado, recusaSeFolha, RECUSA_FOLHA,
+  preverFolha, gerarFolha, copiarQuadro, quadroDesatualizado, recusaSeOrigemTravada, RECUSA_FOLHA,
   recusaApagarUnidadeJuridica, recusaApagarNaturezaDaFolha,
 } from '@/lib/payroll-write'
 import { applySeriesUpdate, applySeriesDelete, planSeriesUpdate, seriesToInput } from '@/lib/budget-scope'
@@ -351,9 +351,9 @@ async function main() {
     const fl = await carregar(umaFolha.id)
     const inputFolha = { ...seriesToInput(fl.s), versionId: v27.id, description: 'mexido à mão' }
 
-    t(await recusaSeFolha(db, ORG, fl.s.id) === RECUSA_FOLHA, 'protecoes: recusaSeFolha numa série folha → RECUSA_FOLHA')
-    t(await recusaSeFolha(db, ORG, manual.id) === null, 'protecoes: recusaSeFolha numa série manual → null')
-    t(await recusaSeFolha(db, VIZ, fl.s.id) === null, 'protecoes: recusaSeFolha não enxerga série de outra organização')
+    t(await recusaSeOrigemTravada(db, ORG, fl.s.id) === RECUSA_FOLHA, 'protecoes: recusaSeOrigemTravada numa série folha → RECUSA_FOLHA')
+    t(await recusaSeOrigemTravada(db, ORG, manual.id) === null, 'protecoes: recusaSeOrigemTravada numa série manual → null')
+    t(await recusaSeOrigemTravada(db, VIZ, fl.s.id) === null, 'protecoes: recusaSeOrigemTravada não enxerga série de outra organização')
 
     const upd = await tx(x => applySeriesUpdate(x, {
       organizationId: ORG, series: fl.s, entries: fl.es, input: inputFolha,

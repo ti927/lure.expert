@@ -9,17 +9,33 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/states/empty-state'
-import { aplicarReducao, mediaMensal, type ItemMesa, type LinhaAbc } from '@/lib/fornecedores-types'
-import { saveItemMesa } from '@/server/fornecedores'
+import { useRouter } from 'next/navigation'
+import {
+  aplicarReducao, envioDesatualizado, mediaMensal, ROTULO_MODO,
+  type EnvioRegistrado, type ItemMesa, type LinhaAbc,
+} from '@/lib/fornecedores-types'
+import { saveItemMesa, tirarDoOrcamento } from '@/server/fornecedores'
 import { ClasseChip, CaixaTabela, CLASSE_TABELA, CLASSE_THEAD, moeda, numero, inteiro, pct, rotuloMes } from './pecas'
+import { LevarAoOrcamento } from './levar-ao-orcamento'
 
-export function AbaMesa({ mesa, abcPorChave, base, total, podeEditar, salvando, onSalvo, onTirar, onAbrir }: {
+export function AbaMesa({ mesa, abcPorChave, base, total, podeEditar, salvando, onSalvo, onTirar, onAbrir, envios, periodo }: {
   mesa: ItemMesa[]; abcPorChave: Map<string, LinhaAbc>; base: string[]; total: number; podeEditar: boolean; mesCorrente: string
   salvando: Set<string>
   onSalvo: (item: ItemMesa) => void
   onTirar: (chave: string, rotulo: string) => void
   onAbrir: (chave: string, rotulo: string) => void
+  /** Onde cada fornecedor já foi levado ao orçamento (Decisão 34). */
+  envios: EnvioRegistrado[]
+  periodo: { de: string; ate: string }
 }) {
+  const router = useRouter()
+  const [levando, setLevando] = useState<{ item: ItemMesa; versao?: string } | null>(null)
+  const enviosPorChave = useMemo(() => {
+    const m = new Map<string, EnvioRegistrado[]>()
+    for (const e of envios) m.set(e.chave, [...(m.get(e.chave) ?? []), e])
+    return m
+  }, [envios])
+
   const linhas = useMemo(() => mesa.map((item) => {
     const a = abcPorChave.get(item.chave)
     const antes = a ? mediaMensal(a.porMes, base) : 0
@@ -64,7 +80,7 @@ export function AbaMesa({ mesa, abcPorChave, base, total, podeEditar, salvando, 
                 <th className="!text-right">Total no período</th><th className="!text-right">Mensal antes</th>
                 <th className="!text-right">Redução</th><th className="!text-right">Mensal depois</th>
                 <th className="!text-right">Economia por mês</th><th className="!text-right">Economia em 12 meses</th>
-                <th>Observação</th><th />
+                <th>Observação</th><th>Orçamento</th><th />
               </tr>
             </thead>
             <tbody>
@@ -72,6 +88,8 @@ export function AbaMesa({ mesa, abcPorChave, base, total, podeEditar, salvando, 
                 <LinhaMesa key={l.item.chave} item={l.item} classe={l.a?.classe} periodo={l.a?.valor ?? 0} antes={l.antes}
                   depois={l.depois} economiaMensal={l.economiaMensal} economiaAnual={l.economiaAnual}
                   podeEditar={podeEditar} tirando={salvando.has(l.item.chave)} onSalvo={onSalvo}
+                  envios={enviosPorChave.get(l.item.chave) ?? []}
+                  onLevar={(versao) => setLevando({ item: l.item, versao })} onRemovido={() => router.refresh()}
                   onTirar={() => onTirar(l.item.chave, l.item.rotulo)} onAbrir={() => onAbrir(l.item.chave, l.item.rotulo)} />
               ))}
               <tr className="sticky bottom-0 bg-muted font-medium">
@@ -81,20 +99,43 @@ export function AbaMesa({ mesa, abcPorChave, base, total, podeEditar, salvando, 
                 <td className="px-2 py-1.5 text-right">{numero.format(s.depois)}</td>
                 <td className="px-2 py-1.5 text-right">{numero.format(s.mes)}</td>
                 <td className="px-2 py-1.5 text-right">{numero.format(s.ano)}</td>
-                <td colSpan={2} />
+                <td colSpan={3} />
               </tr>
             </tbody>
           </table>
         </CaixaTabela>
       </div>
+
+      {levando && (
+        <LevarAoOrcamento item={levando.item} periodo={periodo} versaoInicial={levando.versao}
+          onFechar={() => setLevando(null)}
+          onEnviado={() => { setLevando(null); router.refresh() }} />
+      )}
     </div>
   )
 }
 
-function LinhaMesa({ item, classe, periodo, antes, depois, economiaMensal, economiaAnual, podeEditar, tirando, onSalvo, onTirar, onAbrir }: {
+function LinhaMesa({ item, classe, periodo, antes, depois, economiaMensal, economiaAnual, podeEditar, tirando, onSalvo, onTirar, onAbrir, envios, onLevar, onRemovido }: {
   item: ItemMesa; classe?: 'A' | 'B' | 'C'; periodo: number; antes: number; depois: number; economiaMensal: number; economiaAnual: number
   podeEditar: boolean; tirando: boolean; onSalvo: (item: ItemMesa) => void; onTirar: () => void; onAbrir: () => void
+  envios: EnvioRegistrado[]; onLevar: (versao?: string) => void; onRemovido: () => void
 }) {
+  const [removendo, setRemovendo] = useState<string | null>(null)
+  async function remover(e: EnvioRegistrado) {
+    if (!confirm(`Tirar ${item.rotulo} do orçamento ${e.versao}? Os lançamentos levados da mesa saem dessa versão.`)) return
+    setRemovendo(e.versionId)
+    try {
+      const r = await tirarDoOrcamento(item.chave, e.versionId)
+      if ('error' in r) { toast.error(r.error); return }
+      toast.success(`${item.rotulo} saiu do orçamento ${e.versao}.`)
+      onRemovido()
+    } catch {
+      toast.error('Não foi possível tirar do orçamento. Tente de novo.')
+    } finally {
+      setRemovendo(null)
+    }
+  }
+
   // Estado LOCAL dos campos: a linha não é recriada quando a mesa muda, então o
   // cursor fica onde a pessoa está digitando.
   const [reducao, setReducao] = useState(item.reducao ? String(item.reducao) : '')
@@ -162,6 +203,45 @@ function LinhaMesa({ item, classe, periodo, antes, depois, economiaMensal, econo
         <input type="text" maxLength={1000} value={nota} disabled={!podeEditar} placeholder="Observação"
           onChange={(e) => { setNota(e.target.value); agendar({ reducao, tipo, nota: e.target.value }) }} onBlur={agora}
           className={cn(campo, 'w-full min-w-[220px]')} aria-label={`Observação da negociação com ${item.rotulo}`} />
+      </td>
+      <td className="px-2 py-1.5 align-top">
+        <div className="flex min-w-[220px] flex-col gap-1">
+          {envios.map((e) => {
+            const velho = envioDesatualizado(e, item)
+            return (
+              <div key={e.versionId} className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="rounded bg-emerald-700/10 px-1.5 py-0.5 text-emerald-800 dark:text-emerald-400"
+                  title={`${ROTULO_MODO[e.modo]}, ${moeda.format(e.totalCentavos / 100)} no ano`}>
+                  {e.versao} ({e.fiscalYear})
+                </span>
+                {velho && (
+                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-700"
+                    title="A redução mudou na mesa depois de levada ao orçamento. Leve de novo para atualizar.">
+                    desatualizado
+                  </span>
+                )}
+                {podeEditar && (
+                  <>
+                    <button type="button" onClick={() => onLevar(e.versionId)}
+                      className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                      {velho ? 'atualizar' : 'levar de novo'}
+                    </button>
+                    <button type="button" onClick={() => remover(e)} disabled={removendo === e.versionId}
+                      className="text-muted-foreground underline underline-offset-2 hover:text-rose-600 disabled:opacity-50">
+                      {removendo === e.versionId ? 'tirando…' : 'tirar'}
+                    </button>
+                  </>
+                )}
+              </div>
+            )
+          })}
+          {podeEditar ? (
+            <button type="button" onClick={() => onLevar()}
+              className="w-fit whitespace-nowrap rounded-md border px-2 py-1 text-xs hover:border-foreground/40">
+              {envios.length ? 'Levar a outra versão' : 'Levar ao orçamento'}
+            </button>
+          ) : !envios.length && <span className="text-[11px] text-muted-foreground">—</span>}
+        </div>
       </td>
       <td className="px-2 py-1.5 whitespace-nowrap">
         <span className={cn('mr-2 inline-block min-w-[4.5rem] text-[11px]', status === 'erro' ? 'text-rose-600' : 'text-muted-foreground')}>

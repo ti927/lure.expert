@@ -623,9 +623,10 @@ export async function applyDuplicateVersion(
         (m.start_month + make_interval(years => ${delta}::int))::date,
         m.occurrences, m.interval_months, m.day_of_month, m.cash_lag_days,
         m.amount_mode, m.base_amount, m.total_amount, m.adjustment_rate, m.adjustment_every,
-        -- A origem 'folha' é preservada: gravada como 'duplicacao', a próxima
-        -- geração (que apaga só as 'folha') não a substituiria e a folha dobraria.
-        m.seasonal_amounts, CASE WHEN m.source = 'folha' THEN 'folha' ELSE 'duplicacao' END,
+        -- As origens 'folha' e 'fornecedor' são preservadas: gravadas como
+        -- 'duplicacao', a próxima geração (que apaga só a própria origem) não as
+        -- substituiria e o valor dobraria. O metadata vai junto (identifica o fornecedor).
+        m.seasonal_amounts, CASE WHEN m.source IN ('folha', 'fornecedor') THEN m.source ELSE 'duplicacao' END,
         m.notes, ${userId}::uuid, m.metadata
       FROM mapped m
       RETURNING id

@@ -88,7 +88,7 @@ import {
   MAX_COPIED_SERIES,
 } from '@/lib/budget-write'
 import { monthLabel } from '@/lib/format'
-import { recusaSeFolha } from '@/lib/payroll-write'
+import { recusaSeOrigemTravada } from '@/lib/payroll-write'
 import { detectarRecorrencias } from '@/lib/recurrence-detect'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -551,7 +551,7 @@ async function loadSeriesForEdit(
 
   // Folha é só leitura aqui — inclusive nas prévias, que planejariam sobre uma
   // regra que não descreve as ocorrências da série (ver lib/payroll-guard.ts).
-  const folha = await recusaSeFolha(db, organizationId, seriesId)
+  const folha = await recusaSeOrigemTravada(db, organizationId, seriesId)
   if (folha) return { error: folha }
 
   const version = await carregarVersaoEditavel(organizationId, series.versionId)
@@ -733,7 +733,7 @@ export async function updateBudgetEntry(entryId: string, patch: BudgetEntryUpdat
     .limit(1)
   if (!entry) return { error: 'Ocorrência não encontrada.' }
 
-  const folha = await recusaSeFolha(db, organizationId, entry.seriesId)
+  const folha = await recusaSeOrigemTravada(db, organizationId, entry.seriesId)
   if (folha) return { error: folha }
 
   const loaded = await carregarVersaoEditavel(organizationId, entry.versionId)
@@ -1028,7 +1028,7 @@ export async function getBudgetDrillDown(
     legal_entity_name: string | null
     contact_name: string | null
     adjusted: boolean
-    da_folha: boolean
+    source: string
   }
 
   const rows = await db.execute<Row>(sql`
@@ -1045,7 +1045,7 @@ export async function getBudgetDrillDown(
       le.name                 AS legal_entity_name,
       ct.name                 AS contact_name,
       (cardinality(e.adjusted_fields) > 0) AS adjusted,
-      COALESCE(bs.source = 'folha', false) AS da_folha
+      COALESCE(bs.source, 'manual') AS source
     FROM budget_entries e
     LEFT JOIN budget_series bs  ON bs.id = e.series_id
     LEFT JOIN cost_centers cc   ON e.cost_center_id   = cc.id
@@ -1074,7 +1074,7 @@ export async function getBudgetDrillDown(
     legalEntityName: r.legal_entity_name,
     contactName: r.contact_name,
     adjusted: r.adjusted,
-    daFolha: r.da_folha,
+    source: r.source as BudgetDrillDownEntry['source'],
   }))
 }
 
@@ -1096,7 +1096,7 @@ export async function deleteBudgetEntry(entryId: string) {
     .limit(1)
   if (!entry) return { error: 'Ocorrência não encontrada.' }
 
-  const folha = await recusaSeFolha(db, organizationId, entry.seriesId)
+  const folha = await recusaSeOrigemTravada(db, organizationId, entry.seriesId)
   if (folha) return { error: folha }
 
   const loaded = await carregarVersaoEditavel(organizationId, entry.versionId)

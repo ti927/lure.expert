@@ -308,7 +308,16 @@ mostrar nada — e as duas telas nem batiam entre si; (2) projeção estatístic
 perdeu sentido diante do orçamento da Fase 9. A **detecção** de recorrências sobreviveu, em
 `lib/recurrence-detect.ts`, servindo só ao `/orcamento`; `server/fluxo.ts` foi apagado.
 
-**Última sessão — 24/nov: ANÁLISE DE FORNECEDORES + MESA DE NEGOCIAÇÃO, no ar** (0037 aplicada por Julio no Studio e conferida; merge `f483979`; seed da Quick aplicado — 2 agrupamentos e as 4 marcações do painel; as telas aguardam o olho do Julio).
+**Última sessão — 10/dez: DA MESA DE NEGOCIAÇÃO PARA O ORÇAMENTO** (branch `feat/mesa-orcamento`; Julio:
+"pode seguir, bote no ar"). Na mesa de `/fornecedores`, coluna **Orçamento** com o botão **"Levar ao
+orçamento"**: escolhe a versão, o modo (**só a economia**, como redutor na natureza, ou **gasto completo**
+depois da redução — a prévia sugere pelo que a versão já orça), o formato (média ou mês a mês do ano anterior)
+e o mês inicial; prévia natureza × mês; confirmar grava séries `source='fornecedor'`. No orçamento ficam **só
+leitura** (como a folha); a mesa mostra a versão, "desatualizado", "levar de novo" e "tirar". Ver **Decisão 34**.
+**Ordem de subida: a 0038 ANTES do merge** — sem ela o botão falha no CHECK (o resto do app não muda).
+Verificado 62/62 (`scripts/verify-mesa-orcamento.ts`, ROLLBACK contra a produção) e `next build` limpo.
+
+**Antes dela — 24/nov: ANÁLISE DE FORNECEDORES + MESA DE NEGOCIAÇÃO, no ar** (0037 aplicada por Julio no Studio e conferida; merge `f483979`; seed da Quick aplicado — 2 agrupamentos e as 4 marcações do painel; as telas aguardam o olho do Julio).
 Pedido do Julio: um Pareto das despesas por fornecedor (não por natureza, rateio desconsiderado) para
 detalhar o orçamento da Quick. Começou como painel no claude.ai e veio para o app quando os envolvidos
 precisaram marcar fornecedores para negociar. Tela `/fornecedores` (menu "Fornecedores") com três abas —
@@ -1032,7 +1041,7 @@ aberto, e as afirmações abaixo foram **conferidas contra o banco**, não aceit
 | **Largura de coluna por USUÁRIO** (v2 da mesma frente) | Hoje é por navegador, porque não existe tabela de preferência de usuário — `memberships` guarda papel e convite, sem jsonb. Exige migration + RLS + teste, e a decisão de onde morar (coluna `settings` em `memberships`, que a torna por usuário-E-organização, ou tabela própria) | média |
 | **`vercel.json` com `regions`** | versionar a região `gru1`, hoje só no painel (ver Infraestrutura) | trivial |
 | **Fatura de cartão do Pluggy** (27/out) | 9 cartões conectados sem conferência: o sync grava a compra como caixa. O lançamento traz `raw_data.creditCardMetadata.billId` (em parte deles) e a API `fetchCreditCardBills` dá vencimento e **total oficial do banco** — conferência mais forte que a do manual | média |
-| **Mesa de negociação → orçamento** (26/nov) | Botão "Levar ao orçamento" na mesa de `/fornecedores`, gravando o fornecedor (com a redução) numa versão existente, origem `fornecedor`. **Plano pronto, 4 decisões abertas** em `docs/superpowers/plans/2026-11-26-mesa-para-orcamento.md` — a principal é a contagem dupla com o que a natureza já tem orçado | 2 sessões |
+| **Mesa → orçamento, v1.1** (10/dez) | A v1 está feita (Decisão 34). Fica: **"levar todos"** (laço sobre a mesma função), CC/UEN pela proporção das partes, par `prever_`/`aplicar_` no MCP, e o aviso de desatualizado perceber lançamento novo do fornecedor | curta |
 | **Lixeira para todo lançamento** (27/out) | Hoje só o manual apagado é restaurável. O do Pluggy volta por ressincronização, mas sem classificação; o importado, reimportando | média |
 
 Recomendação registrada: **contato pela NF-e** tem a melhor relação custo/benefício agora — é curta
@@ -1116,6 +1125,12 @@ duas datas por lançamento (`competence_date` → DRE Orçada, `cash_date` → F
 - ✅ UX /transacoes — seletor `?pageSize=100/500/1000` no rodapé, persistido em `localStorage` via `FILTER_KEYS`. Helper compartilhado em `src/lib/transactions-page-size.ts` (fora de arquivo `'use server'`, que rejeita exportar constantes). Limite de delete em lote subiu de 500 → 1000. Commits `000ebc3` / `8948106` / `37b5c30`.
 - ✅ Hardening pipeline de categorização — 4 fixes encadeados: catch loud em `approveAndInsert` (com flag `categorizationDispatched` pro frontend), chunking interno do `categorize-transactions` em `step.run`s de 50 (sobrevive ao maxDuration=300 do Vercel), chunking de evento `transaction/batch-inserted` em 3000 IDs/event (limite real do Inngest é 256KB, não 512KB — `sendCategorizationEvents` helper em `lib/inngest.ts`), sanitização de BOM/zero-width nas envs Anthropic e Inngest no startup (causa do `TypeError: Cannot convert argument to a ByteString`). Commits `b040a23` / `37026ef` / `cec830a` / `2bd4cf1`. Detalhes em `docs/SESSION_LOG.md`.
 - ✅ Layer 0 de categorização — match determinístico do CSV antes do LLM. Parser detecta colunas autoritativas (`Categoria/Natureza Pai/Filho`, `Conta Contábil`, `Plano de Contas`, `Tipo Natureza`) por regex no header. `findCategoryByCsvMapping` faz lookup normalizado (lowercase + sem acento + colapsa dash/barra/parênteses em espaço). Desempate cumulativo: nome → tipo (`TIPO_ALIASES`: `Receita`→`receita_operacional`, `CMV`/`CPV`→`cpv`, etc) → pai. `approveAndInsert` pré-classifica no INSERT (linhas casadas não entram no evento Inngest). Resultado: CSVs de ERP com plano alinhado importam zero-Haiku. Commits `d587644` / `d72ec37` / `35400e6`. Decisão arquitetural em `docs/SCHEMA_DECISIONS.md` Decisão 12.
+
+**Migration a aplicar no Supabase Studio (10/dez):**
+- 🔲 `db/migrations/rls/0038_orcamento_origem_fornecedor.sql` — `'fornecedor'` no CHECK de `budget_series.source`
+  + índice parcial `idx_budget_series_fornecedor`. Só estrutura, nenhum dado. Validada com ROLLBACK contra a
+  produção (62/62, incluindo reaplicar). **Antes do merge.** Reversa: `0038_down_…` (apaga as séries
+  `fornecedor`; a mesa fica intacta).
 
 **Migrations aplicadas no Supabase Studio (24/nov):**
 - ✅ `db/migrations/rls/0037_fornecedores.sql` — **aplicada por Julio em 24/nov** e conferida (2 tabelas, RLS, 8 policies, 6 CHECKs, 2 gatilhos) — `supplier_negotiations` (a mesa, única por organização+chave) e
@@ -1203,6 +1218,7 @@ Decisões arquiteturais não-óbvias e WHYs em `docs/SCHEMA_DECISIONS.md`.
 
 | Sessão | O que foi entregue |
 |---|---|
+| **Mesa → orçamento (10/dez)** | "Levar ao orçamento" na mesa de `/fornecedores`: séries `source='fornecedor'` por natureza (maior resto), modo economia (redutor `inflow`) ou gasto completo, média ou mês a mês, prévia que sugere o modo e recusa se os números mudaram. `recusaSeFolha` → `recusaSeOrigemTravada` (folha e fornecedor só leitura no orçamento); drill-down do orçado devolve `source`; duplicar versão preserva a origem; tirar da mesa recusado com o fornecedor orçado. Migration **0038**. 62/62 com ROLLBACK; build limpo. Decisão 34 |
 | **Análise de fornecedores (24/nov, no ar — merge `f483979`)** | `/fornecedores` (curva ABC 70/20/10, matriz natureza × mês → fornecedor × mês → lançamentos, mesa de negociação com redução na linha e antes/depois) e `/configuracoes/agrupamentos-de-fornecedor`. Migration **0037** (2 tabelas), aplicada. Fornecedor como chave de texto, não FK; `sobrepoe_contato` achado pelo teste (a folha perdia R$ 110 mil para o contato das partes do rateio). `verify-fornecedores` 36/36 com ROLLBACK; `tsc`, lint e build limpos. Decisão 33 |
 | **Folha de pagamento no orçamento (18/nov, branch `feat/folha-orcamento`, não mergeada)** | Quadro de pessoal **por versão** (CLT, PJ, pró-labore, estagiário, vaga), encargos pelo regime da unidade jurídica, 13º/férias em provisão ou no pagamento, benefícios, alocação em % por CC/UEN, mapa de naturezas com exceção por pessoa. Migration **0036** (5 tabelas + 7 colunas em `legal_entities` + `'folha'` em `budget_series.source`), **não aplicada na produção**. Cálculo puro (`payroll-calc`), montagem, escrita com prévia+confirmação e proteção das séries `folha` em todo caminho; aba "Quadro de pessoal" com prévia ao vivo. Exemplo do spec (CLT 5.000, Lucro Presumido) fecha **90.533,33** nos dois modos. Placares: cálculo 139/139, escrita 88/88 (banco local), migration 45 verificações (44 OK na releitura — ver `SESSION_LOG`), `tsc` limpo. Decisão 32 |
 | **Exportar o /fluxo para Excel (9–11/nov)** | Botão no `/fluxo` → `/fluxo/exportar` (route handler, xlsx via SheetJS). `lib/fluxo-export.ts`: `lerLinhasParaExportar` (uma linha por parte do rateio, motivo de ficar fora), `montarMatriz`, `montarPlanilhaDoFluxo` (aba "Fluxo de caixa" em SOMASES com valor em cache + aba "Lançamentos"). Período e filtros de dimensão da tela. 61/61 contra a produção (só leitura) + 1.040 fórmulas recalculadas no Excel sem diferença. Merge `b159f70` |

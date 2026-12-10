@@ -12,7 +12,8 @@ import {
   apagarAgrupamento, lerAgrupamentos, lerMesa, lerSaidasPorFornecedor, salvarAgrupamento, salvarItemMesa, tirarDaMesa,
   type Periodo,
 } from '@/lib/fornecedores'
-import type { AgrupamentoInput, ItemMesaInput } from '@/lib/fornecedores-types'
+import { aplicarEnvio, lerEnviosRegistrados, lerOpcoesDeEnvio, preverEnvio, removerDoOrcamento, type EsperadoDoEnvio } from '@/lib/fornecedores-orcamento'
+import type { AgrupamentoInput, EnvioInput, ItemMesaInput } from '@/lib/fornecedores-types'
 
 const recusa = (papel: string, acao: string) => recusaDePapel(papel, 'admin', acao)
 const DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -27,7 +28,8 @@ export async function getAnaliseFornecedores(periodo: Periodo) {
     lerSaidasPorFornecedor(db, organizationId, periodo),
     lerMesa(db, organizationId),
   ])
-  return { lancamentos, mesa, podeEditar: papelAtinge(papel, 'admin') }
+  const envios = await lerEnviosRegistrados(db, organizationId, mesa)
+  return { lancamentos, mesa, envios, podeEditar: papelAtinge(papel, 'admin') }
 }
 
 export async function saveItemMesa(input: ItemMesaInput) {
@@ -45,6 +47,43 @@ export async function removeItemMesa(chave: string) {
   if (r0) return { error: r0 }
   const r = await db.transaction((tx) => tirarDaMesa(tx, organizationId, userId, chave))
   if (!('error' in r)) revalidatePath('/fornecedores')
+  return r
+}
+
+// ── da mesa para o orçamento (Decisão 34). Segue o papel da mesa: admin+. ──────
+
+const RECUSA_ORCAMENTO = 'levar fornecedores da mesa ao orçamento'
+
+export async function getOpcoesDeEnvio() {
+  const { organizationId, papel } = await getAuthContext()
+  const r0 = recusa(papel, RECUSA_ORCAMENTO)
+  if (r0) return { error: r0 }
+  return lerOpcoesDeEnvio(db, organizationId)
+}
+
+export async function preverEnvioAoOrcamento(input: EnvioInput) {
+  const { organizationId, papel } = await getAuthContext()
+  const r0 = recusa(papel, RECUSA_ORCAMENTO)
+  if (r0) return { error: r0 }
+  return preverEnvio(db, organizationId, input)
+}
+
+export async function levarAoOrcamento(input: EnvioInput, esperado: EsperadoDoEnvio) {
+  const { organizationId, userId, papel } = await getAuthContext()
+  const r0 = recusa(papel, RECUSA_ORCAMENTO)
+  if (r0) return { error: r0 }
+  // Toda recusa de `aplicarEnvio` acontece antes da primeira escrita.
+  const r = await db.transaction((tx) => aplicarEnvio(tx, organizationId, userId, input, esperado))
+  if (!('error' in r)) { revalidatePath('/fornecedores'); revalidatePath('/orcamento') }
+  return r
+}
+
+export async function tirarDoOrcamento(chave: string, versionId: string) {
+  const { organizationId, userId, papel } = await getAuthContext()
+  const r0 = recusa(papel, RECUSA_ORCAMENTO)
+  if (r0) return { error: r0 }
+  const r = await db.transaction((tx) => removerDoOrcamento(tx, organizationId, userId, chave, versionId))
+  if (!('error' in r)) { revalidatePath('/fornecedores'); revalidatePath('/orcamento') }
   return r
 }
 

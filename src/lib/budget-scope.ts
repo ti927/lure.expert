@@ -12,7 +12,7 @@ import { db } from '@/db'
 import { budgetSeries, budgetEntries } from '@/db/schema'
 import { expandSeries } from './budget-recurrence'
 import { monthLabel } from './format'
-import { recusaSeFolha } from './payroll-guard'
+import { recusaSeOrigemTravada } from './payroll-guard'
 import {
   ADJUSTABLE_FIELDS,
   SERIES_STRUCTURAL_FIELDS,
@@ -250,7 +250,7 @@ export async function applySeriesUpdate(
   const { organizationId, series, entries, input: v, plan, overwriteAdjusted } = args
 
   // A série é relida no banco: o `series` recebido pode ter vindo de fora.
-  const folha = await recusaSeFolha(tx, organizationId, series.id)
+  const folha = await recusaSeOrigemTravada(tx, organizationId, series.id)
   if (folha) return { error: folha }
 
   if (plan.updateSeriesRow) {
@@ -384,7 +384,7 @@ export async function applySeriesDelete(
 ): Promise<{ error: string } | { wipedSeries: boolean; removed: number }> {
   const { series, entries, scope } = args
 
-  const folha = await recusaSeFolha(tx, series.organizationId, series.id)
+  const folha = await recusaSeOrigemTravada(tx, series.organizationId, series.id)
   if (folha) return { error: folha }
 
   const firstSeq = entries.length ? entries[0].sequence : 1

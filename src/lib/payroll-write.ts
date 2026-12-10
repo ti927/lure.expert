@@ -40,7 +40,7 @@ import {
 
 // O guarda "lançamento da folha é só leitura" mora em arquivo próprio para
 // `budget-scope` chamá-lo sem ciclo de importação; é reexportado daqui.
-export { RECUSA_FOLHA, recusaSeFolha } from './payroll-guard'
+export { RECUSA_FOLHA, recusaSeOrigemTravada } from './payroll-guard'
 
 type Exec = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete' | 'execute'>
 type Erro = { error: string }
