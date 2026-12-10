@@ -12,7 +12,34 @@ Decisões arquiteturais não-óbvias estão em `docs/SCHEMA_DECISIONS.md` (sempr
 
 ---
 
-### ✅ Folha de pagamento no orçamento (18/nov) — branch `feat/folha-orcamento`, NÃO mergeada
+### ✅ Da mesa de negociação para o orçamento (10/dez) — Decisão 34
+
+Migration **0038** aplicada por Julio no Studio (conferida, `scripts/confere-0038.ts` 3/3); merge `81e5dd4`,
+deploy confirmado. Branch `feat/mesa-orcamento`, commit `34bfb06`. O plano estava salvo desde 26/nov
+(`docs/superpowers/plans/2026-11-26-mesa-para-orcamento.md`) com 4 decisões abertas; Julio aceitou as
+recomendações ("pode seguir, bote no ar"): dois modos com a prévia sugerindo um, média (padrão) ou mês a mês
+do ano anterior, séries travadas como a folha, botão por linha.
+
+- **`src/lib/fornecedores-types.ts`:** `envioSchema`, `planejarEnvio` (puro: alvo em centavos, partição por natureza pelo maior resto, gasto sem natureza ou em natureza inativa vai para a natureza escolhida ou fica de fora com motivo), `envioDesatualizado`.
+- **`src/lib/fornecedores-orcamento.ts`:** `lerOpcoesDeEnvio`, `calcularEnvio` (o mesmo cálculo na prévia e na gravação; `FOR UPDATE` na versão), `aplicarEnvio` (recalcula e recusa se total ou nº de séries mudaram; substitui só as séries deste fornecedor nesta versão), `removerDoOrcamento`, `lerEnviosRegistrados`. `agent_events` `fornecedores.levado_ao_orcamento` / `tirado_do_orcamento`.
+- **Modo economia** = série `inflow` numa natureza de despesa: reduz o orçado porque `budget-read` soma entrada + e saída −.
+- **Trava por origem:** `recusaSeFolha` → `recusaSeOrigemTravada` + `travaDaOrigem` (`budget-types.ts`); planejamento e drill-down mostram "no quadro" / "na mesa"; duplicar versão preserva `folha` e `fornecedor`; tirar da mesa é recusado com o fornecedor orçado.
+- **Telas:** `levar-ao-orcamento.tsx` (diálogo com prévia natureza × mês e "já orçado") e coluna Orçamento em `aba-mesa.tsx`.
+- **Verificado:** `scripts/verify-mesa-orcamento.ts` 19 puras + 62/62 contra a produção com ROLLBACK (Quick, "CONCESSIONARIA DO BLOCO CENTRAL", 3 séries / 36 ocorrências); `tsc`, lint e `next build` limpos. **Não rodados:** `verify-payroll-write` (exige banco local) e `verify-fornecedores` (reaplicaria a 0037).
+
+**Pendente:** a tela vista pelo Julio; a v1.1 (levar todos, CC/UEN, MCP) está nas frentes do `CLAUDE.md`.
+
+---
+
+### ✅ Análise de fornecedores + mesa de negociação (24/nov) — Decisão 33
+
+Registrada em detalhe na tabela de histórico do `CLAUDE.md` e na Decisão 33. Migration **0037** aplicada por
+Julio; merge `f483979`; seed da Quick aplicado. No mesmo dia, `feat/pluggy-hardening` entrou no `main`
+(`ce19f7d`, Decisão 31) — **a 0035 continua sem aplicar** (em 10/dez: 461 datas UTC a alinhar, 0 pares na fila).
+
+---
+
+### ✅ Folha de pagamento no orçamento (18/nov) — merge `fd790a3`, 0036 aplicada em 18/nov
 
 Migration **0036 aplicada só no banco local** (contêiner `lure-local`, porta 55432); **não** na produção.
 Spec `docs/superpowers/specs/2026-11-18-folha-no-orcamento-design.md`; Decisão 32. Oito tarefas, cada uma
