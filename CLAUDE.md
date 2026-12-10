@@ -308,13 +308,13 @@ mostrar nada — e as duas telas nem batiam entre si; (2) projeção estatístic
 perdeu sentido diante do orçamento da Fase 9. A **detecção** de recorrências sobreviveu, em
 `lib/recurrence-detect.ts`, servindo só ao `/orcamento`; `server/fluxo.ts` foi apagado.
 
-**Última sessão — 10/dez: DA MESA DE NEGOCIAÇÃO PARA O ORÇAMENTO** (branch `feat/mesa-orcamento`; Julio:
+**Última sessão — 10/dez: DA MESA DE NEGOCIAÇÃO PARA O ORÇAMENTO, no ar** (0038 aplicada por Julio no Studio e conferida; merge `81e5dd4`; a tela aguarda o olho do Julio. Julio:
 "pode seguir, bote no ar"). Na mesa de `/fornecedores`, coluna **Orçamento** com o botão **"Levar ao
 orçamento"**: escolhe a versão, o modo (**só a economia**, como redutor na natureza, ou **gasto completo**
 depois da redução — a prévia sugere pelo que a versão já orça), o formato (média ou mês a mês do ano anterior)
 e o mês inicial; prévia natureza × mês; confirmar grava séries `source='fornecedor'`. No orçamento ficam **só
 leitura** (como a folha); a mesa mostra a versão, "desatualizado", "levar de novo" e "tirar". Ver **Decisão 34**.
-**Ordem de subida: a 0038 ANTES do merge** — sem ela o botão falha no CHECK (o resto do app não muda).
+**Subiu na ordem certa: a 0038 antes do merge** — sem ela o botão falharia no CHECK (o resto do app não muda).
 Verificado 62/62 (`scripts/verify-mesa-orcamento.ts`, ROLLBACK contra a produção) e `next build` limpo.
 
 **Antes dela — 24/nov: ANÁLISE DE FORNECEDORES + MESA DE NEGOCIAÇÃO, no ar** (0037 aplicada por Julio no Studio e conferida; merge `f483979`; seed da Quick aplicado — 2 agrupamentos e as 4 marcações do painel; as telas aguardam o olho do Julio).
@@ -1126,10 +1126,10 @@ duas datas por lançamento (`competence_date` → DRE Orçada, `cash_date` → F
 - ✅ Hardening pipeline de categorização — 4 fixes encadeados: catch loud em `approveAndInsert` (com flag `categorizationDispatched` pro frontend), chunking interno do `categorize-transactions` em `step.run`s de 50 (sobrevive ao maxDuration=300 do Vercel), chunking de evento `transaction/batch-inserted` em 3000 IDs/event (limite real do Inngest é 256KB, não 512KB — `sendCategorizationEvents` helper em `lib/inngest.ts`), sanitização de BOM/zero-width nas envs Anthropic e Inngest no startup (causa do `TypeError: Cannot convert argument to a ByteString`). Commits `b040a23` / `37026ef` / `cec830a` / `2bd4cf1`. Detalhes em `docs/SESSION_LOG.md`.
 - ✅ Layer 0 de categorização — match determinístico do CSV antes do LLM. Parser detecta colunas autoritativas (`Categoria/Natureza Pai/Filho`, `Conta Contábil`, `Plano de Contas`, `Tipo Natureza`) por regex no header. `findCategoryByCsvMapping` faz lookup normalizado (lowercase + sem acento + colapsa dash/barra/parênteses em espaço). Desempate cumulativo: nome → tipo (`TIPO_ALIASES`: `Receita`→`receita_operacional`, `CMV`/`CPV`→`cpv`, etc) → pai. `approveAndInsert` pré-classifica no INSERT (linhas casadas não entram no evento Inngest). Resultado: CSVs de ERP com plano alinhado importam zero-Haiku. Commits `d587644` / `d72ec37` / `35400e6`. Decisão arquitetural em `docs/SCHEMA_DECISIONS.md` Decisão 12.
 
-**Migration a aplicar no Supabase Studio (10/dez):**
-- 🔲 `db/migrations/rls/0038_orcamento_origem_fornecedor.sql` — `'fornecedor'` no CHECK de `budget_series.source`
+**Migration aplicada no Supabase Studio (10/dez):**
+- ✅ `db/migrations/rls/0038_orcamento_origem_fornecedor.sql` — **aplicada por Julio em 10/dez** e conferida (`scripts/confere-0038.ts` 3/3) — `'fornecedor'` no CHECK de `budget_series.source`
   + índice parcial `idx_budget_series_fornecedor`. Só estrutura, nenhum dado. Validada com ROLLBACK contra a
-  produção (62/62, incluindo reaplicar). **Antes do merge.** Reversa: `0038_down_…` (apaga as séries
+  produção (62/62, incluindo reaplicar). Reversa: `0038_down_…` (apaga as séries
   `fornecedor`; a mesa fica intacta).
 
 **Migrations aplicadas no Supabase Studio (24/nov):**
