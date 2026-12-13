@@ -12,6 +12,35 @@ Decisões arquiteturais não-óbvias estão em `docs/SCHEMA_DECISIONS.md` (sempr
 
 ---
 
+### ✅ Orçamento Realista 2027 da Quick: despesas + quadro de pessoal importados (13/dez) — sem código
+
+Sem commit de código. Duas planilhas de `G:\Meu Drive\Consultoria MPE\Quick\` entraram na versão
+**Realista2027** (`3a097dd7-…`, rascunho), por scripts avulsos contra a produção (fora do repositório).
+
+- **`despesas detalhadas.xlsx` → Planejamento:** 66 séries `source='manual'` / 730 ocorrências,
+  R$ 4.419.855,76 no ano. Marcadas com `metadata` contendo `despesas-detalhadas-2026-12-13` (o `metadata`
+  ficou como texto JSON duplamente serializado — procurar com `metadata::text LIKE '%…%'`, não `->>`).
+- **`QUADRO DE PESSOAL QUICK - para orçamento.xlsx` → Quadro de pessoal.** **Primeiro entrou errado:**
+  102 séries direto no Planejamento, sem encargos. Julio: *"era pra importar pro quadro de pessoal, pra
+  depois virar orçamento"*. As 102 séries / 1.224 ocorrências foram apagadas e as pessoas regravadas em
+  `budget_people` pela própria `salvarPessoa` (`lib/payroll-write.ts`) — a mesma validação da tela, e
+  `quadro_alterado_em` tocado. Resultado: **102 pessoas** (80 PJ R$ 751.100,24/mês, 18 CLT R$ 49.304,63,
+  4 pró-labore R$ 133.830,78), cada uma com alocação 100% em centro de custo (pelo "Departamento") e UEN.
+  Ignoradas 11 (7 `CORTE S/N = S`, 4 sem valor). A coluna "Conferir" foi para `observacao`.
+- **Unidade jurídica:** 4 pró-labore sem UJ e LEISER (UJ "AB", que não existe no cadastro) foram para
+  **Quick**, por decisão do Julio. PJ com UJ "AB" ficaram sem UJ (é opcional para PJ).
+
+**Pendente para "Gerar folha" (decisão do Julio, na tela):** regime tributário das 3 UJs (Quick, Qck,
+Qck Filial — todas nulas) em `/configuracoes/entidades-juridicas`, e o mapa de naturezas da folha (botão
+**Naturezas** no quadro; `honorario_pj` sem sugestão — a 1ª importação usou "Serviço terceiros").
+`budget_payroll_settings` da versão também não existe ainda (nasce ao salvar os parâmetros na tela).
+
+Mesma sessão, com código: versão do deploy na sidebar (`b3e2246`), "Levar ao orçamento" por lançamento no
+bloco 3 de `/fornecedores` (`bfdca91`) e migration **0039** (`updated_at` em `business_units` e
+`cost_centers`, `47d25d2`, aplicada por Julio).
+
+---
+
 ### ✅ Da mesa de negociação para o orçamento (10/dez) — Decisão 34
 
 Migration **0038** aplicada por Julio no Studio (conferida, `scripts/confere-0038.ts` 3/3); merge `81e5dd4`,

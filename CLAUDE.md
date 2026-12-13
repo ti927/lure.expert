@@ -322,6 +322,14 @@ saber qual foi renomeada. Backfill `updated_at = created_at` para linhas existen
 Reversa: `0039_down_dimension_updated_at.sql`. A duplicada ainda precisa ser identificada (pela contagem de
 lançamentos) e renomeada.
 
+**Mesmo dia, sem código: orçamento Realista 2027 da Quick montado a partir de duas planilhas.**
+Despesas → 66 séries no Planejamento (R$ 4,42 mi/ano). Quadro de pessoal → **102 pessoas em
+`budget_people`** (80 PJ, 18 CLT, 4 pró-labore), gravadas por `salvarPessoa`. **Regra que ficou:
+planilha de pessoal vai para o QUADRO, nunca direto em séries** — a primeira tentativa gravou 102 séries
+no Planejamento sem encargos e teve de ser apagada. **Falta, e é do Julio, para o "Gerar folha":** regime
+tributário das 3 UJs da Quick (todas nulas) e o mapa de naturezas da folha (`honorario_pj` sem sugestão).
+Detalhe em `docs/SESSION_LOG.md`.
+
 **Sessão anterior — 10/dez: DA MESA DE NEGOCIAÇÃO PARA O ORÇAMENTO, no ar** (0038 aplicada por Julio no Studio e conferida; merge `81e5dd4`; a tela aguarda o olho do Julio. Julio:
 "pode seguir, bote no ar"). Na mesa de `/fornecedores`, coluna **Orçamento** com o botão **"Levar ao
 orçamento"**: escolhe a versão, o modo (**só a economia**, como redutor na natureza, ou **gasto completo**
@@ -1235,7 +1243,7 @@ Decisões arquiteturais não-óbvias e WHYs em `docs/SCHEMA_DECISIONS.md`.
 
 | Sessão | O que foi entregue |
 |---|---|
-| **Versão na sidebar + 0039 updated_at dimensões (13/dez)** | Versão do deploy na sidebar (`next.config.mjs` injeta hash+data do git). Botão "Levar ao orçamento" por lançamento individual no bloco 3. Migration **0039**: `updated_at` + trigger em `business_units` e `cost_centers`, com backfill. Aplicada em 13/dez. Commits `b3e2246`, `bfdca91`, `47d25d2` |
+| **Versão na sidebar + 0039 updated_at dimensões (13/dez)** | Versão do deploy na sidebar (`next.config.mjs` injeta hash+data do git). Botão "Levar ao orçamento" por lançamento individual no bloco 3. Migration **0039**: `updated_at` + trigger em `business_units` e `cost_centers`, com backfill. Aplicada em 13/dez. Commits `b3e2246`, `bfdca91`, `47d25d2`. **Sem código:** Realista 2027 da Quick — 66 séries de despesas no Planejamento e 102 pessoas no Quadro de pessoal (via `salvarPessoa`); falta regime das UJs + mapa de naturezas para gerar a folha |
 | **Mesa → orçamento (10/dez)** | "Levar ao orçamento" na mesa de `/fornecedores`: séries `source='fornecedor'` por natureza (maior resto), modo economia (redutor `inflow`) ou gasto completo, média ou mês a mês, prévia que sugere o modo e recusa se os números mudaram. `recusaSeFolha` → `recusaSeOrigemTravada` (folha e fornecedor só leitura no orçamento); drill-down do orçado devolve `source`; duplicar versão preserva a origem; tirar da mesa recusado com o fornecedor orçado. Migration **0038**. 62/62 com ROLLBACK; build limpo. Decisão 34 |
 | **Análise de fornecedores (24/nov, no ar — merge `f483979`)** | `/fornecedores` (curva ABC 70/20/10, matriz natureza × mês → fornecedor × mês → lançamentos, mesa de negociação com redução na linha e antes/depois) e `/configuracoes/agrupamentos-de-fornecedor`. Migration **0037** (2 tabelas), aplicada. Fornecedor como chave de texto, não FK; `sobrepoe_contato` achado pelo teste (a folha perdia R$ 110 mil para o contato das partes do rateio). `verify-fornecedores` 36/36 com ROLLBACK; `tsc`, lint e build limpos. Decisão 33 |
 | **Folha de pagamento no orçamento (18/nov, no ar — merge `fd790a3`)** | Quadro de pessoal **por versão** (CLT, PJ, pró-labore, estagiário, vaga), encargos pelo regime da unidade jurídica, 13º/férias em provisão ou no pagamento, benefícios, alocação em % por CC/UEN, mapa de naturezas com exceção por pessoa. Migration **0036** (5 tabelas + 7 colunas em `legal_entities` + `'folha'` em `budget_series.source`), aplicada em 18/nov. Cálculo puro (`payroll-calc`), montagem, escrita com prévia+confirmação e proteção das séries `folha` em todo caminho; aba "Quadro de pessoal" com prévia ao vivo. Exemplo do spec (CLT 5.000, Lucro Presumido) fecha **90.533,33** nos dois modos. Placares: cálculo 139/139, escrita 88/88 (banco local), migration 45 verificações (44 OK na releitura — ver `SESSION_LOG`), `tsc` limpo. Decisão 32 |
