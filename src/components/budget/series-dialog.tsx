@@ -31,6 +31,17 @@ function parseNum(s: string): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+export interface SeriesPrefill {
+  description?: string
+  direction?: 'inflow' | 'outflow'
+  categoryId?: string | null
+  costCenterId?: string | null
+  businessUnitId?: string | null
+  legalEntityId?: string | null
+  contactId?: string | null
+  baseAmount?: number | null
+}
+
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -38,6 +49,7 @@ interface Props {
   versionId: string
   fiscalYear: number
   initial?: BudgetSeriesListItem
+  prefill?: SeriesPrefill
   leafCategories: CategoryItem[]
   costCenters: SimpleDimensionItem[]
   businessUnits: SimpleDimensionItem[]
@@ -47,7 +59,7 @@ interface Props {
 }
 
 export function SeriesDialog({
-  open, onOpenChange, mode, versionId, fiscalYear, initial,
+  open, onOpenChange, mode, versionId, fiscalYear, initial, prefill,
   leafCategories, costCenters, businessUnits, legalEntities, contactOptions,
   onSaved,
 }: Props) {
@@ -107,28 +119,28 @@ export function SeriesDialog({
       setSeasonal(initial.seasonalAmounts?.map(String) ?? [])
       setNotes(initial.notes ?? '')
     } else {
-      setDescription('')
-      setDirection('outflow')
-      setDirectionTouched(false)
-      setCategoryId(null)
-      setCostCenterId(null)
-      setBusinessUnitId(null)
-      setLegalEntityId(null)
-      setContactId(null)
+      setDescription(prefill?.description ?? '')
+      setDirection(prefill?.direction ?? 'outflow')
+      setDirectionTouched(!!prefill?.direction)
+      setCategoryId(prefill?.categoryId ?? null)
+      setCostCenterId(prefill?.costCenterId ?? null)
+      setBusinessUnitId(prefill?.businessUnitId ?? null)
+      setLegalEntityId(prefill?.legalEntityId ?? null)
+      setContactId(prefill?.contactId ?? null)
       setStartMonth(`${fiscalYear}-01`)
       setOccurrences('12')
       setIntervalMonths('1')
       setDayOfMonth('1')
       setCashLagDays('0')
       setAmountMode('fixo')
-      setBaseAmount('')
+      setBaseAmount(prefill?.baseAmount != null ? String(prefill.baseAmount) : '')
       setTotalAmount('')
       setAdjustmentPct('5')
       setAdjustmentEvery('12')
       setSeasonal([])
       setNotes('')
     }
-  }, [open, initial, fiscalYear])
+  }, [open, initial, prefill, fiscalYear])
 
   // As ocorrências existentes alimentam o seletor de âncora de "somente este" /
   // "este e os próximos". Carregadas sob demanda, só na edição.

@@ -23,6 +23,7 @@ import {
 import { saveItemMesa, removeItemMesa } from '@/server/fornecedores'
 import { BotaoMesa, ClasseChip, CelulaValor, CaixaTabela, CLASSE_TABELA, CLASSE_THEAD, moeda, numero, inteiro, pct, rotuloMes, dataBR } from './pecas'
 import { AbaMesa } from './aba-mesa'
+import { BotaoLevarLancamentoAoOrcamento } from './levar-lancamento-ao-orcamento'
 
 type Aba = 'visao' | 'lancamentos' | 'mesa'
 
@@ -512,11 +513,12 @@ function TabelaLancamentos({ rows, botao }: { rows: LancamentoFornecedor[]; bota
     <CaixaTabela alta>
       <table className={CLASSE_TABELA}>
         <thead className={CLASSE_THEAD}>
-          <tr><th>Data</th><th>Fornecedor</th><th className="!text-right">Valor</th><th>Natureza</th><th>Conta</th><th>Rateado</th><th>Descrição do extrato</th><th>Natureza pai</th><th>Como o fornecedor foi identificado</th></tr>
+          <tr><th className="w-9" /><th>Data</th><th>Fornecedor</th><th className="!text-right">Valor</th><th>Natureza</th><th>Conta</th><th>Rateado</th><th>Descrição do extrato</th><th>Natureza pai</th><th>Como o fornecedor foi identificado</th></tr>
         </thead>
         <tbody>
           {ordenados.slice(0, LIMITE_LANCAMENTOS).map((r) => (
             <tr key={r.id} className="align-top hover:bg-muted/40">
+              <td className="px-2 py-1.5"><BotaoLevarLancamentoAoOrcamento lancamento={r} /></td>
               <td className="px-2 py-1.5 whitespace-nowrap">{dataBR(r.data)}</td>
               <td className="px-2 py-1.5"><span className="flex items-center whitespace-nowrap">{botao(r.chave, r.fornecedor)}{r.fornecedor}</span></td>
               <td className="px-2 py-1.5 text-right whitespace-nowrap">{numero.format(r.valor)}</td>
@@ -529,6 +531,7 @@ function TabelaLancamentos({ rows, botao }: { rows: LancamentoFornecedor[]; bota
             </tr>
           ))}
           <tr className="sticky bottom-0 bg-muted font-medium">
+            <td />
             <td className="px-2 py-1.5">Total</td>
             <td className="px-2 py-1.5">{inteiro.format(ordenados.length)} lançamentos{ordenados.length > LIMITE_LANCAMENTOS ? ` (mostrando os ${inteiro.format(LIMITE_LANCAMENTOS)} maiores)` : ''}</td>
             <td className="px-2 py-1.5 text-right">{numero.format(ordenados.reduce((s, r) => s + r.valor, 0))}</td>

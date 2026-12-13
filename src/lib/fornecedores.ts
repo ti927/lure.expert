@@ -49,6 +49,7 @@ export interface LinhaBruta {
   id: string; date: string; amt: number; description: string; conta: string | null
   rateado: boolean; ctype: string | null; cat_id?: string | null; pai_id: string | null; pai: string | null; filho: string | null
   contact_id: string | null; contato: string | null
+  cost_center_id: string | null; business_unit_id: string | null; legal_entity_id: string | null
 }
 
 export interface Periodo { de: string; ate: string }
@@ -71,7 +72,8 @@ export async function lerSaidasPorFornecedor(exec: Exec, organizationId: string,
     SELECT t.id::text AS id, t.date::text AS date, t.amount::float8 AS amt, t.description, t.account_name AS conta,
            (r.transaction_id IS NOT NULL) AS rateado,
            c.type AS ctype, c.id::text AS cat_id, cp.id::text AS pai_id, cp.name AS pai, c.name AS filho,
-           coalesce(t.contact_id, r.contato)::text AS contact_id, ct.name AS contato
+           coalesce(t.contact_id, r.contato)::text AS contact_id, ct.name AS contato,
+           t.cost_center_id::text AS cost_center_id, t.business_unit_id::text AS business_unit_id, t.legal_entity_id::text AS legal_entity_id
       FROM transactions t
       LEFT JOIN rat r         ON r.transaction_id = t.id
       LEFT JOIN categories c  ON c.id  = coalesce(r.cat, t.category_id)
@@ -152,6 +154,10 @@ export function consolidar(
       rateado: !!r.rateado, conta: r.conta ?? '',
       // CPF de pessoa física não precisa ir à tela; o CNPJ identifica o fornecedor e fica
       descricao: r.description.replace(/\b\d{11}\b/g, '[CPF]').replace(/\s+/g, ' ').trim(),
+      costCenterId: r.cost_center_id ?? null,
+      businessUnitId: r.business_unit_id ?? null,
+      legalEntityId: r.legal_entity_id ?? null,
+      contactId: r.contact_id ?? null,
     }
   })
 }

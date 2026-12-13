@@ -47,7 +47,8 @@ function lanc(p: Partial<LancamentoFornecedor> & { mes: string; valor: number })
   return {
     id: Math.random().toString(36), data: `${p.mes}-10`, grupo: 'Despesas', chave: 'C:x', fornecedor: 'X',
     identificacao: '', naturezaPai: 'P', natureza: p.naturezaId ? `N${p.naturezaId}` : '(sem natureza)',
-    naturezaId: null, rateado: false, conta: '', descricao: '', ...p,
+    naturezaId: null, rateado: false, conta: '', descricao: '',
+    costCenterId: null, businessUnitId: null, legalEntityId: null, contactId: null, ...p,
   }
 }
 

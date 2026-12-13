@@ -25,6 +25,10 @@ export interface LancamentoFornecedor {
   rateado: boolean
   conta: string
   descricao: string
+  costCenterId: string | null
+  businessUnitId: string | null
+  legalEntityId: string | null
+  contactId: string | null
 }
 
 /** Os cortes da curva ABC, decididos por Julio em 24/nov: 70 / 20 / 10. */
