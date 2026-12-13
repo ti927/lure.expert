@@ -13,6 +13,7 @@ export const businessUnits = pgTable('business_units', {
   code: text('code'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', tz).notNull().default(sql`now()`),
+  updatedAt: timestamp('updated_at', tz).notNull().default(sql`now()`),
 })
 
 export type BusinessUnit = typeof businessUnits.$inferSelect

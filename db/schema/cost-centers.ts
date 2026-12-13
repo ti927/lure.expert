@@ -13,6 +13,7 @@ export const costCenters = pgTable('cost_centers', {
   code: text('code'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', tz).notNull().default(sql`now()`),
+  updatedAt: timestamp('updated_at', tz).notNull().default(sql`now()`),
 })
 
 export type CostCenter = typeof costCenters.$inferSelect
