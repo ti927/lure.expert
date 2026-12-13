@@ -308,7 +308,21 @@ mostrar nada — e as duas telas nem batiam entre si; (2) projeção estatístic
 perdeu sentido diante do orçamento da Fase 9. A **detecção** de recorrências sobreviveu, em
 `lib/recurrence-detect.ts`, servindo só ao `/orcamento`; `server/fluxo.ts` foi apagado.
 
-**Última sessão — 10/dez: DA MESA DE NEGOCIAÇÃO PARA O ORÇAMENTO, no ar** (0038 aplicada por Julio no Studio e conferida; merge `81e5dd4`; a tela aguarda o olho do Julio. Julio:
+**Última sessão — 13/dez: VERSÃO NA SIDEBAR + MIGRATION 0039 (updated_at nas dimensões).**
+Duas entregas avulsas e uma correção de schema:
+
+| Entrega | Commit | Estado |
+|---|---|---|
+| Versão e data do deploy na sidebar (ao lado de "lure.expert") — hash do git + data do commit, injetados no build via `next.config.mjs` | `b3e2246` | no ar |
+| Botão "Levar ao orçamento" por lançamento individual no bloco 3 de `/fornecedores` (complemento da mesa) | `bfdca91` | no ar |
+| Migration **0039**: `updated_at` + trigger em `business_units` e `cost_centers` — as duas tabelas de dimensão que nasceram sem ele na Fase 3 | `47d25d2` | **aplicada por Julio em 13/dez** |
+
+A 0039 nasceu ao investigar duas UENs "Modificações" duplicadas na Quick — sem `updated_at` não havia como
+saber qual foi renomeada. Backfill `updated_at = created_at` para linhas existentes; trigger `BEFORE UPDATE`.
+Reversa: `0039_down_dimension_updated_at.sql`. A duplicada ainda precisa ser identificada (pela contagem de
+lançamentos) e renomeada.
+
+**Sessão anterior — 10/dez: DA MESA DE NEGOCIAÇÃO PARA O ORÇAMENTO, no ar** (0038 aplicada por Julio no Studio e conferida; merge `81e5dd4`; a tela aguarda o olho do Julio. Julio:
 "pode seguir, bote no ar"). Na mesa de `/fornecedores`, coluna **Orçamento** com o botão **"Levar ao
 orçamento"**: escolhe a versão, o modo (**só a economia**, como redutor na natureza, ou **gasto completo**
 depois da redução — a prévia sugere pelo que a versão já orça), o formato (média ou mês a mês do ano anterior)
@@ -1126,6 +1140,9 @@ duas datas por lançamento (`competence_date` → DRE Orçada, `cash_date` → F
 - ✅ Hardening pipeline de categorização — 4 fixes encadeados: catch loud em `approveAndInsert` (com flag `categorizationDispatched` pro frontend), chunking interno do `categorize-transactions` em `step.run`s de 50 (sobrevive ao maxDuration=300 do Vercel), chunking de evento `transaction/batch-inserted` em 3000 IDs/event (limite real do Inngest é 256KB, não 512KB — `sendCategorizationEvents` helper em `lib/inngest.ts`), sanitização de BOM/zero-width nas envs Anthropic e Inngest no startup (causa do `TypeError: Cannot convert argument to a ByteString`). Commits `b040a23` / `37026ef` / `cec830a` / `2bd4cf1`. Detalhes em `docs/SESSION_LOG.md`.
 - ✅ Layer 0 de categorização — match determinístico do CSV antes do LLM. Parser detecta colunas autoritativas (`Categoria/Natureza Pai/Filho`, `Conta Contábil`, `Plano de Contas`, `Tipo Natureza`) por regex no header. `findCategoryByCsvMapping` faz lookup normalizado (lowercase + sem acento + colapsa dash/barra/parênteses em espaço). Desempate cumulativo: nome → tipo (`TIPO_ALIASES`: `Receita`→`receita_operacional`, `CMV`/`CPV`→`cpv`, etc) → pai. `approveAndInsert` pré-classifica no INSERT (linhas casadas não entram no evento Inngest). Resultado: CSVs de ERP com plano alinhado importam zero-Haiku. Commits `d587644` / `d72ec37` / `35400e6`. Decisão arquitetural em `docs/SCHEMA_DECISIONS.md` Decisão 12.
 
+**Migration aplicada no Supabase Studio (13/dez):**
+- ✅ `db/migrations/rls/0039_dimension_updated_at.sql` — **aplicada por Julio em 13/dez** — `updated_at timestamptz NOT NULL DEFAULT now()` + trigger `BEFORE UPDATE` em `business_units` e `cost_centers`. Backfill `updated_at = created_at`. Reversa: `0039_down_dimension_updated_at.sql`.
+
 **Migration aplicada no Supabase Studio (10/dez):**
 - ✅ `db/migrations/rls/0038_orcamento_origem_fornecedor.sql` — **aplicada por Julio em 10/dez** e conferida (`scripts/confere-0038.ts` 3/3) — `'fornecedor'` no CHECK de `budget_series.source`
   + índice parcial `idx_budget_series_fornecedor`. Só estrutura, nenhum dado. Validada com ROLLBACK contra a
@@ -1218,6 +1235,7 @@ Decisões arquiteturais não-óbvias e WHYs em `docs/SCHEMA_DECISIONS.md`.
 
 | Sessão | O que foi entregue |
 |---|---|
+| **Versão na sidebar + 0039 updated_at dimensões (13/dez)** | Versão do deploy na sidebar (`next.config.mjs` injeta hash+data do git). Botão "Levar ao orçamento" por lançamento individual no bloco 3. Migration **0039**: `updated_at` + trigger em `business_units` e `cost_centers`, com backfill. Aplicada em 13/dez. Commits `b3e2246`, `bfdca91`, `47d25d2` |
 | **Mesa → orçamento (10/dez)** | "Levar ao orçamento" na mesa de `/fornecedores`: séries `source='fornecedor'` por natureza (maior resto), modo economia (redutor `inflow`) ou gasto completo, média ou mês a mês, prévia que sugere o modo e recusa se os números mudaram. `recusaSeFolha` → `recusaSeOrigemTravada` (folha e fornecedor só leitura no orçamento); drill-down do orçado devolve `source`; duplicar versão preserva a origem; tirar da mesa recusado com o fornecedor orçado. Migration **0038**. 62/62 com ROLLBACK; build limpo. Decisão 34 |
 | **Análise de fornecedores (24/nov, no ar — merge `f483979`)** | `/fornecedores` (curva ABC 70/20/10, matriz natureza × mês → fornecedor × mês → lançamentos, mesa de negociação com redução na linha e antes/depois) e `/configuracoes/agrupamentos-de-fornecedor`. Migration **0037** (2 tabelas), aplicada. Fornecedor como chave de texto, não FK; `sobrepoe_contato` achado pelo teste (a folha perdia R$ 110 mil para o contato das partes do rateio). `verify-fornecedores` 36/36 com ROLLBACK; `tsc`, lint e build limpos. Decisão 33 |
 | **Folha de pagamento no orçamento (18/nov, no ar — merge `fd790a3`)** | Quadro de pessoal **por versão** (CLT, PJ, pró-labore, estagiário, vaga), encargos pelo regime da unidade jurídica, 13º/férias em provisão ou no pagamento, benefícios, alocação em % por CC/UEN, mapa de naturezas com exceção por pessoa. Migration **0036** (5 tabelas + 7 colunas em `legal_entities` + `'folha'` em `budget_series.source`), aplicada em 18/nov. Cálculo puro (`payroll-calc`), montagem, escrita com prévia+confirmação e proteção das séries `folha` em todo caminho; aba "Quadro de pessoal" com prévia ao vivo. Exemplo do spec (CLT 5.000, Lucro Presumido) fecha **90.533,33** nos dois modos. Placares: cálculo 139/139, escrita 88/88 (banco local), migration 45 verificações (44 OK na releitura — ver `SESSION_LOG`), `tsc` limpo. Decisão 32 |
