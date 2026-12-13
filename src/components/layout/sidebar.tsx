@@ -102,7 +102,17 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, user, 
           {collapsed ? (
             <span className="text-lg font-bold text-primary">L</span>
           ) : (
-            <span className="text-base font-bold tracking-tight text-primary">lure.expert</span>
+            <div className="flex flex-col">
+              <span className="text-base font-bold tracking-tight text-primary">lure.expert</span>
+              <span className="text-[10px] leading-tight text-muted-foreground">
+                {process.env.NEXT_PUBLIC_GIT_HASH}{' · '}
+                {new Date(process.env.NEXT_PUBLIC_GIT_DATE ?? '').toLocaleString('pt-BR', {
+                  day: '2-digit', month: '2-digit', year: '2-digit',
+                  hour: '2-digit', minute: '2-digit',
+                  timeZone: 'America/Sao_Paulo',
+                })}
+              </span>
+            </div>
           )}
           {mobileOpen && (
             <button

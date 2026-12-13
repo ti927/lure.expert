@@ -1,5 +1,23 @@
+import { execSync } from 'node:child_process';
+
+function gitInfo() {
+  try {
+    const hash = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+    const date = execSync('git log -1 --format=%cI', { encoding: 'utf8' }).trim();
+    return { hash, date };
+  } catch {
+    return { hash: 'dev', date: new Date().toISOString() };
+  }
+}
+
+const { hash, date } = gitInfo();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: {
+    NEXT_PUBLIC_GIT_HASH: hash,
+    NEXT_PUBLIC_GIT_DATE: date,
+  },
   experimental: {
     serverComponentsExternalPackages: ['pdf-parse'],
   },
